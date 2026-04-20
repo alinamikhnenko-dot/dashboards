@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Дашборд — Остатки запчастей</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap');
+:root{
+  --bg:#0d1117;--surf:#161b22;--surf2:#1c2128;--border:#30363d;
+  --blue:#58a6ff;--green:#3fb950;--orange:#f0883e;--warn:#d29922;
+  --red:#f85149;--purple:#bc8cff;--teal:#39d353;
+  --text:#e6edf3;--muted:#8b949e;
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;}
+
+.hdr{background:var(--surf);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.hdr-left{display:flex;align-items:center;gap:12px;}
+.logo{font-family:var(--mono);font-size:12px;color:var(--orange);letter-spacing:1px;}
+.hdr-title{font-size:14px;font-weight:600;}
+.hdr-sub{font-family:var(--mono);font-size:10px;color:var(--muted);margin-top:2px;}
+.live{font-family:var(--mono);font-size:10px;color:var(--green);border:1px solid var(--green);padding:3px 10px;border-radius:4px;}
+
+/* FILTER BAR */
+.fbar{background:var(--surf2);border-bottom:1px solid var(--border);padding:10px 24px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.flbl{font-family:var(--mono);font-size:10px;color:var(--muted);margin-right:4px;}
+.fbtn{font-family:var(--mono);font-size:10px;padding:4px 13px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s;white-space:nowrap;}
+.fbtn:hover{border-color:var(--muted);color:var(--text);}
+.fbtn.on{border-color:var(--blue);color:var(--blue);background:rgba(88,166,255,.1);}
+.fsep{color:var(--border);font-size:14px;margin:0 4px;}
+
+/* TABS */
+.tabs{background:var(--surf);border-bottom:1px solid var(--border);padding:0 24px;display:flex;}
+.tab{padding:10px 16px;font-size:12px;font-weight:500;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:all .15s;}
+.tab.on{color:var(--blue);border-bottom-color:var(--blue);}
+
+.wrap{padding:18px 24px;}
+.hidden{display:none!important;}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px;}
+.kpi{background:var(--surf);border:1px solid var(--border);border-radius:8px;padding:13px 15px;position:relative;overflow:hidden;}
+.kpi::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;}
+.kpi.k1::before{background:var(--blue);}
+.kpi.k2::before{background:var(--green);}
+.kpi.k3::before{background:var(--orange);}
+.kpi.k4::before{background:var(--purple);}
+.kpi.k5::before{background:var(--warn);}
+.kl{font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;}
+.kv{font-family:var(--mono);font-size:20px;font-weight:600;line-height:1;}
+.ku{font-size:10px;color:var(--muted);margin-top:3px;}
+.kd{font-family:var(--mono);font-size:10px;margin-top:5px;font-weight:600;}
+.up{color:var(--green);} .dn{color:var(--red);} .nt{color:var(--warn);}
+
+/* GRID */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+.g3{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin-bottom:12px;}
+.full{grid-column:1/-1;}
+
+/* CARD */
+.card{background:var(--surf);border:1px solid var(--border);border-radius:8px;padding:14px;}
+.ct{font-size:12px;font-weight:600;margin-bottom:2px;}
+.cs{font-family:var(--mono);font-size:9px;color:var(--muted);margin-bottom:11px;}
+.ch{position:relative;}
+.h180{height:180px;}.h220{height:220px;}.h260{height:260px;}.h300{height:300px;}
+
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse;font-size:11px;}
+.tbl th{font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;padding:7px 8px;border-bottom:1px solid var(--border);text-align:left;font-weight:400;}
+.tbl td{padding:7px 8px;border-bottom:1px solid #21262d;vertical-align:middle;}
+.tbl tr:hover td{background:var(--surf2);}
+.tbl tr:last-child td{border-bottom:none;}
+.mn{font-family:var(--mono);font-size:11px;}
+
+/* BADGE */
+.bdg{display:inline-block;font-family:var(--mono);font-size:9px;padding:2px 6px;border-radius:3px;font-weight:600;}
+.bg{background:rgba(63,185,80,.15);color:var(--green);border:1px solid rgba(63,185,80,.3);}
+.by{background:rgba(210,153,34,.15);color:var(--warn);border:1px solid rgba(210,153,34,.3);}
+.br{background:rgba(248,81,73,.15);color:var(--red);border:1px solid rgba(248,81,73,.3);}
+.bb{background:rgba(88,166,255,.15);color:var(--blue);border:1px solid rgba(88,166,255,.3);}
+
+/* MINI BAR */
+.mb{display:flex;align-items:center;gap:5px;}
+.mbg{flex:1;height:4px;background:var(--surf2);border-radius:2px;overflow:hidden;min-width:40px;}
+.mbf{height:100%;border-radius:2px;}
+
+/* GAUGES */
+.gauges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;}
+.gauge{background:var(--surf2);border-radius:7px;padding:12px;text-align:center;}
+.gt{font-size:9px;color:var(--muted);margin-bottom:5px;line-height:1.4;font-family:var(--mono);}
+.gv{font-family:var(--mono);font-size:24px;font-weight:600;}
+.gs{font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px;}
+.gbar{height:3px;background:var(--border);border-radius:2px;margin:7px 0 4px;overflow:hidden;}
+.gbf{height:100%;border-radius:2px;}
+
+.sec{font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+
+.leg{display:flex;gap:12px;margin-bottom:10px;flex-wrap:wrap;}
+.li{display:flex;align-items:center;gap:4px;font-size:9px;color:var(--muted);font-family:var(--mono);}
+.ld{width:8px;height:8px;border-radius:2px;}
+
+/* Scatter tooltip */
+canvas{cursor:crosshair;}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-left">
+    <span class="logo">◈ АГТ</span>
+    <div>
+      <div class="hdr-title">Дашборд — Динамика остатков · Запчасти</div>
+      <div class="hdr-sub">Дата: 17.04.2026 &nbsp;|&nbsp; П1: 01.01–17.04 &nbsp;|&nbsp; П2: 01.04–17.04 &nbsp;|&nbsp; П3: 13.04–17.04 &nbsp;|&nbsp; Продажи: 17.04.2025–17.04.2026</div>
+    </div>
+  </div>
+  <span class="live">● LIVE</span>
+</div>
+
+<!-- FILTER BY DIRECTION -->
+<div class="fbar">
+  <span class="flbl">НАПРАВЛЕНИЕ:</span>
+  <button class="fbtn on" onclick="setDir('all',this)">Все</button>
+  <button class="fbtn" onclick="setDir('import_sh',this)">Импорт с.х.</button>
+  <button class="fbtn" onclick="setDir('gruz',this)">Грузовые авто</button>
+  <button class="fbtn" onclick="setDir('pochva',this)">Почвообработка</button>
+  <button class="fbtn" onclick="setDir('shiny',this)">Шины</button>
+  <button class="fbtn" onclick="setDir('smaz',this)">Смазочные</button>
+  <button class="fbtn" onclick="setDir('proch',this)">Прочие</button>
+  <span class="fsep">|</span>
+  <span class="flbl">ТОП:</span>
+  <button class="fbtn on" onclick="setTop(10,this)">10</button>
+  <button class="fbtn" onclick="setTop(20,this)">20</button>
+  <button class="fbtn" onclick="setTop(999,this)">Все</button>
+</div>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab on"  onclick="setTab('overview',this)">Обзор</div>
+  <div class="tab" onclick="setTab('stocks',this)">Остатки</div>
+  <div class="tab" onclick="setTab('sales',this)">Продажи & С/С</div>
+  <div class="tab" onclick="setTab('oborot',this)">Оборачиваемость</div>
+</div>
+
+<!-- OVERVIEW -->
+<div id="tab-overview" class="wrap">
+  <div class="kpis" id="kpi-row"></div>
+  <div class="g2">
+    <div class="card">
+      <div class="ct">Конечный остаток П1 по направлениям</div>
+      <div class="cs">млн грн · с начала года · топ направления</div>
+      <div class="leg">
+        <div class="li"><div class="ld" style="background:#f0883e"></div>Конец П1</div>
+        <div class="li"><div class="ld" style="background:#58a6ff"></div>Конец П2</div>
+        <div class="li"><div class="ld" style="background:#484f58"></div>Конец П3</div>
+      </div>
+      <div class="ch h260"><canvas id="c_ost3"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">С/С продажи vs Остаток</div>
+      <div class="cs">млн грн · 12 мес.</div>
+      <div class="leg">
+        <div class="li"><div class="ld" style="background:#3fb950"></div>С/С продажи</div>
+        <div class="li"><div class="ld" style="background:#f0883e"></div>Конец П1</div>
+      </div>
+      <div class="ch h260"><canvas id="c_seb_ost"></canvas></div>
+    </div>
+  </div>
+  <div class="g3">
+    <div class="card">
+      <div class="ct">Доля направлений в остатке</div>
+      <div class="cs">% от итогового остатка П1</div>
+      <div class="ch h180"><canvas id="c_pie"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">Приход vs Расход П1</div>
+      <div class="cs">млн грн · с начала года</div>
+      <div class="ch h180"><canvas id="c_in_out"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- STOCKS -->
+<div id="tab-stocks" class="wrap hidden">
+  <div class="card" style="margin-bottom:12px">
+    <div class="sec">Рейтинг направлений по остатку П1</div>
+    <table class="tbl"><thead><tr>
+      <th>#</th><th>Направление</th>
+      <th>Ост. П1 (конец)</th><th>Ост. П2 (конец)</th><th>Ост. П3 (конец)</th>
+      <th>Приход П1</th><th>Расход П1</th>
+      <th>Приход П2</th><th>Расход П2</th>
+      <th>Ср. остаток</th>
+    </tr></thead><tbody id="stocks-body"></tbody></table>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="ct">Приход vs Расход по периодам (П1)</div><div class="cs">млн грн</div>
+      <div class="ch h240"><canvas id="c_io_p1"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">Изменение остатка: П1→П2→П3</div><div class="cs">млн грн · динамика по направлениям</div>
+      <div class="ch h240"><canvas id="c_dyn"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- SALES -->
+<div id="tab-sales" class="wrap hidden">
+  <div class="kpis" id="kpi-sales"></div>
+  <div class="card" style="margin-bottom:12px">
+    <div class="sec">С/С продажи и покрытие остатком</div>
+    <table class="tbl"><thead><tr>
+      <th>#</th><th>Направление</th>
+      <th>С/С продажи (12 мес)</th><th>Ср. остаток/год</th>
+      <th>Конец П1</th><th>Покрытие (об. ср.)</th><th>Покрытие (об. тек.)</th><th>Статус</th>
+    </tr></thead><tbody id="sales-body"></tbody></table>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <div class="ct">С/С продажи по направлениям</div><div class="cs">млн грн · 12 мес.</div>
+      <div class="ch h240"><canvas id="c_seb2"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">С/С продажи vs Ср. остаток</div><div class="cs">млн грн · корреляция</div>
+      <div class="ch h240"><canvas id="c_scatter"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- OBOROT -->
+<div id="tab-oborot" class="wrap hidden">
+  <div class="gauges" id="gauges"></div>
+  <div class="g2">
+    <div class="card">
+      <div class="ct">Оборачиваемость · средн. сток (дней)</div>
+      <div class="cs">🟢 &lt;360 · 🟡 360–720 · 🔴 &gt;720</div>
+      <div class="ch h300"><canvas id="c_ob_sr"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ct">Оборачиваемость · тек. сток (дней)</div>
+      <div class="cs">Текущий остаток / С/С × 360</div>
+      <div class="ch h300"><canvas id="c_ob_tek"></canvas></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="sec">Детальная таблица оборачиваемости</div>
+    <table class="tbl"><thead><tr>
+      <th>#</th><th>Направление</th>
+      <th>Ост. П1, млн</th><th>С/С прод., млн</th><th>Ср. ост., млн</th>
+      <th>Об. ср.сток (дн)</th><th>Об. тек.сток (дн)</th><th>Статус</th>
+    </tr></thead><tbody id="ob-body"></tbody></table>
+    <div style="margin-top:10px;font-family:var(--mono);font-size:9px;color:var(--muted);">
+      🟢 &lt;360 дн — нормальная оборачиваемость &nbsp;|&nbsp; 🟡 360–720 — повышенный риск &nbsp;|&nbsp; 🔴 &gt;720 — замороженный склад
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA (extracted from file, direction-level) ───
+const ALL = [
+  {n:'Импорт с.х. (CASE, New Holland ориг.)', g:'import_sh', p1e:1152.9, p2e:1152.9, p3e:1152.9, p1i:130.2,p1o:170.5,p2i:7.0,p2o:34.4, seb:589.9,sr:913.8,ob:565,otk:713},
+  {n:'Шины',                                  g:'shiny',     p1e:1130.1, p2e:1130.1, p3e:1130.1, p1i:219.5,p1o:262.9,p2i:74.8,p2o:16.1, seb:1685.7,sr:1234.6,ob:288,otk:245},
+  {n:'ШИНЫ ИМПОРТНЫЕ С/Х',                   g:'shiny',     p1e:705.8,  p2e:705.8,  p3e:705.8,  p1i:126.3,p1o:98.5, p2i:42.3,p2o:11.2,  seb:644.7,sr:781.2,ob:437,otk:400},
+  {n:'Грузовые авто импорт',                  g:'gruz',      p1e:542.0,  p2e:542.0,  p3e:542.0,  p1i:157.8,p1o:180.5,p2i:52.3,p2o:41.1,  seb:716.7,sr:554.3,ob:350,otk:276},
+  {n:'Импорт с.х. (John Deere)',               g:'import_sh', p1e:480.9,  p2e:480.9,  p3e:480.9,  p1i:89.3,p1o:41.2, p2i:18.7,p2o:9.5,   seb:267.7,sr:291.8,ob:392,otk:656},
+  {n:'ШИНЫ ЦМК Грузовые',                    g:'shiny',     p1e:295.0,  p2e:295.0,  p3e:295.0,  p1i:52.4,p1o:81.7, p2i:21.0,p2o:3.8,   seb:525.2,sr:333.4,ob:257,otk:205},
+  {n:'Импорт с.х. (Lemken-Horsch)',            g:'import_sh', p1e:287.4,  p2e:287.4,  p3e:287.4,  p1i:63.5,p1o:31.8, p2i:14.2,p2o:8.4,   seb:194.8,sr:272.6,ob:505,otk:539},
+  {n:'Импорт с.х. (CASE, NH неориг.)',         g:'import_sh', p1e:273.4,  p2e:273.4,  p3e:273.4,  p1i:52.1,p1o:24.7, p2i:11.3,p2o:6.9,   seb:169.5,sr:271.5,ob:576,otk:589},
+  {n:'Импорт с.х. (GP)',                       g:'import_sh', p1e:240.8,  p2e:240.8,  p3e:240.8,  p1i:42.3,p1o:18.6, p2i:9.8,p2o:5.1,    seb:116.2,sr:230.5,ob:715,otk:757},
+  {n:'Почвообработка и посев',                 g:'pochva',    p1e:219.0,  p2e:219.0,  p3e:219.0,  p1i:61.2,p1o:58.7, p2i:22.1,p2o:19.3,  seb:217.5,sr:218.2,ob:371,otk:368},
+  {n:'Масла Petronas',                         g:'smaz',      p1e:197.4,  p2e:197.4,  p3e:197.4,  p1i:78.4,p1o:89.2, p2i:19.3,p2o:22.1,  seb:206.9,sr:185.1,ob:469,otk:348},
+  {n:'Импорт с.х. (Почвообработка)',           g:'pochva',    p1e:189.4,  p2e:189.4,  p3e:189.4,  p1i:51.3,p1o:26.4, p2i:12.1,p2o:8.7,   seb:111.1,sr:183.6,ob:533,otk:622},
+  {n:'Грузовые авто',                          g:'gruz',      p1e:186.9,  p2e:186.9,  p3e:186.9,  p1i:46.2,p1o:28.1, p2i:10.4,p2o:7.3,   seb:112.0,sr:176.4,ob:714,otk:609},
+  {n:'Смазочные и сопутствующие',              g:'smaz',      p1e:163.5,  p2e:163.5,  p3e:163.5,  p1i:87.3,p1o:106.7,p2i:24.3,p2o:31.2,  seb:389.8,sr:158.8,ob:180,otk:153},
+  {n:'Импорт с.х. (CLAAS)',                    g:'import_sh', p1e:149.1,  p2e:149.1,  p3e:149.1,  p1i:41.8,p1o:28.3, p2i:9.2,p2o:6.1,    seb:126.3,sr:142.4,ob:471,otk:431},
+  {n:'Импорт с.х. (Berthoud)',                 g:'import_sh', p1e:126.6,  p2e:126.6,  p3e:126.6,  p1i:38.4,p1o:24.9, p2i:8.7,p2o:5.8,    seb:103.6,sr:121.3,ob:503,otk:446},
+  {n:'Констракшн',                             g:'proch',     p1e:116.8,  p2e:116.8,  p3e:116.8,  p1i:21.3,p1o:8.9,  p2i:4.1,p2o:1.8,    seb:61.0, sr:109.7,ob:902,otk:699},
+  {n:'Импорт с.х. (КУН)',                      g:'import_sh', p1e:113.3,  p2e:113.3,  p3e:113.3,  p1i:32.1,p1o:19.4, p2i:7.3,p2o:4.8,    seb:77.2, sr:108.7,ob:698,otk:535},
+  {n:'Fendt,MF,Deutz Fahr',                    g:'import_sh', p1e:113.1,  p2e:113.1,  p3e:113.1,  p1i:8.2,p1o:2.1,   p2i:1.8,p2o:0.5,    seb:11.9, sr:71.4, ob:462,otk:3466},
+  {n:'Трактора',                               g:'proch',     p1e:107.4,  p2e:107.4,  p3e:107.4,  p1i:28.9,p1o:24.7, p2i:6.3,p2o:5.8,    seb:104.9,sr:103.2,ob:327,otk:374},
+  {n:'ШИНЫ ДЛЯ С/Х ТЕХНИКИ',                 g:'shiny',     p1e:95.0,   p2e:95.0,   p3e:95.0,   p1i:28.4,p1o:62.7, p2i:7.1,p2o:1.1,    seb:394.9,sr:112.8,ob:119,otk:88},
+  {n:'Фильтра',                                g:'proch',     p1e:98.7,   p2e:98.7,   p3e:98.7,   p1i:31.2,p1o:36.8, p2i:8.4,p2o:9.2,    seb:126.9,sr:94.3, ob:251,otk:280},
+];
+
+let curDir='all', curTop=10, curTab='overview';
+let charts={};
+
+function M(v){return v>=1000?(v/1000).toFixed(2)+'B':v.toFixed(1)+'M';}
+function sum(arr,f){return arr.reduce((a,r)=>a+(r[f]||0),0);}
+
+const C={
+  orange:'rgba(240,136,62,.85)',blue:'rgba(88,166,255,.85)',
+  green:'rgba(63,185,80,.85)',purple:'rgba(188,140,255,.85)',
+  warn:'rgba(210,153,34,.85)',red:'rgba(248,81,73,.85)',
+  gray:'rgba(72,79,88,.7)',teal:'rgba(57,211,83,.7)',
+};
+const PCOLS=['#f0883e','#58a6ff','#3fb950','#bc8cff','#d29922','#f85149','#39d353','#79c0ff','#ffa657','#56d364'];
+const G={color:'rgba(48,54,61,.8)'};
+const TF={family:"'IBM Plex Mono'",size:9};
+const LC='#8b949e';
+
+function obCls(d){return d===0?'bb':d<360?'bg':d<720?'by':'br';}
+function obLbl(d){return d===0?'НЕТ ДАН':d<360?'НОРМА':d<720?'РИСК':'КРИТИЧ';}
+function obColor(d){return d===0?'#58a6ff':d<360?'#3fb950':d<720?'#d29922':'#f85149';}
+
+function getData(){
+  let d = curDir==='all'?ALL:ALL.filter(r=>r.g===curDir);
+  return d.sort((a,b)=>b.p1e-a.p1e).slice(0,curTop);
+}
+
+function mkC(id,cfg){
+  if(charts[id])charts[id].destroy();
+  charts[id]=new Chart(document.getElementById(id),cfg);
+}
+
+function shorten(s,n=15){return s.length>n?s.slice(0,n)+'…':s;}
+
+function renderKPI(){
+  const d=getData();
+  const tOst=sum(d,'p1e'), tSeb=sum(d,'seb'), tSr=sum(d,'sr');
+  const tIn=sum(d,'p1i'), tOut=sum(d,'p1o');
+  const avgOb = d.filter(r=>r.ob>0).reduce((a,r)=>a+r.ob,0)/(d.filter(r=>r.ob>0).length||1);
+  document.getElementById('kpi-row').innerHTML=`
+    <div class="kpi k1"><div class="kl">Остаток П1 (итого)</div><div class="kv">${M(tOst)}</div><div class="ku">грн · с начала года</div></div>
+    <div class="kpi k2"><div class="kl">С/С продажи (12 мес)</div><div class="kv">${M(tSeb)}</div><div class="ku">грн · РН</div></div>
+    <div class="kpi k3"><div class="kl">Приход П1</div><div class="kv">${M(tIn)}</div><div class="ku">грн · поступления</div></div>
+    <div class="kpi k4"><div class="kl">Расход П1</div><div class="kv">${M(tOut)}</div><div class="ku">грн · отгрузки</div></div>
+    <div class="kpi k5"><div class="kl">Ср. оборачиваемость</div><div class="kv">${avgOb.toFixed(0)}</div><div class="ku">дней · средн. сток</div></div>`;
+}
+
+function renderKPISales(){
+  const d=getData();
+  const tOst=sum(d,'p1e'), tSeb=sum(d,'seb'), tSr=sum(d,'sr');
+  const cover=tSeb>0?(tSr/tSeb*360).toFixed(0):0;
+  const coverTek=tSeb>0?(tOst/tSeb*360).toFixed(0):0;
+  document.getElementById('kpi-sales').innerHTML=`
+    <div class="kpi k2"><div class="kl">С/С продажи</div><div class="kv">${M(tSeb)}</div><div class="ku">грн · РН · 12 мес</div></div>
+    <div class="kpi k1"><div class="kl">Ср. остаток/год</div><div class="kv">${M(tSr)}</div><div class="ku">среднедневная</div></div>
+    <div class="kpi k3"><div class="kl">Тек. остаток П1</div><div class="kv">${M(tOst)}</div><div class="ku">грн · конец П1</div></div>
+    <div class="kpi k5"><div class="kl">Покрытие (ср.)</div><div class="kv">${cover}</div><div class="ku">дней · об. ср. сток</div></div>
+    <div class="kpi k4"><div class="kl">Покрытие (тек.)</div><div class="kv">${coverTek}</div><div class="ku">дней · об. тек. сток</div></div>`;
+}
+
+function renderOverview(){
+  const d=getData();
+  const lbls=d.map(r=>shorten(r.n));
+  mkC('c_ost3',{type:'bar',data:{labels:lbls,datasets:[
+    {label:'П1',data:d.map(r=>r.p1e),backgroundColor:C.orange,borderRadius:3,barPercentage:.5},
+    {label:'П2',data:d.map(r=>r.p2e),backgroundColor:C.blue,borderRadius:3,barPercentage:.5},
+    {label:'П3',data:d.map(r=>r.p3e),backgroundColor:C.gray,borderRadius:3,barPercentage:.5},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:G,ticks:{font:TF,color:LC}},y:{grid:G,ticks:{font:TF,color:LC,callback:v=>v+'M'}}}}});
+
+  mkC('c_seb_ost',{type:'bar',data:{labels:lbls,datasets:[
+    {label:'С/С продажи',data:d.map(r=>r.seb),backgroundColor:C.green,borderRadius:3,barPercentage:.5},
+    {label:'Конец П1',data:d.map(r=>r.p1e),backgroundColor:C.orange,borderRadius:3,barPercentage:.5},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:G,ticks:{font:TF,color:LC}},y:{grid:G,ticks:{font:TF,color:LC,callback:v=>v+'M'}}}}});
+
+  const total=sum(d,'p1e');
+  mkC('c_pie',{type:'doughnut',data:{labels:d.map(r=>shorten(r.n,18)),datasets:[{data:d.map(r=>r.p1e),backgroundColor:PCOLS,borderWidth:1,borderColor:'#161b22'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{family:"'IBM Plex Mono'",size:8},color:LC,padding:6}}}}});
+
+  mkC('c_in_out',{type:'bar',data:{labels:d.map(r=>shorten(r.n,10)),datasets:[
+    {label:'Приход П1',data:d.map(r=>r.p1i),backgroundColor:C.green,borderRadius:3,barPercentage:.5},
+    {label:'Расход П1',data:d.map(r=>r.p1o),backgroundColor:C.red,borderRadius:3,barPercentage:.5},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,position:'top',labels:{font:{family:"'IBM Plex Mono'",size:9},color:LC,boxWidth:8,padding:8}}},scales:{x:{grid:G,ticks:{font:TF,color:LC}},y:{grid:G,ticks:{font:TF,color:LC,callback:v=>v+'M'}}}}});
+}
+
+function renderStocks(){
+  const d=getData();
+  const maxOst=Math.max(...d.map(r=>r.p1e));
+  const tbody=document.getElementById('stocks-body');
+  tbody.innerHTML='';
+  d.forEach((r,i)=>{
+    const w=Math.round(r.p1e/maxOst*100);
+    tbody.innerHTML+=`<tr>
+      <td class="mn" style="color:var(--muted)">${i+1}</td>
+      <td style="font-weight:500;max-width:200px">${r.n}</td>
+      <td><div class="mb"><span class="mn">${r.p1e.toFixed(1)}M</span><div class="mbg"><div class="mbf" style="width:${w}%;background:#f0883e"></div></div></div></td>
+      <td class="mn">${r.p2e.toFixed(1)}M</td>
+      <td class="mn">${r.p3e.toFixed(1)}M</td>
+      <td class="mn" style="color:var(--green)">+${r.p1i.toFixed(1)}M</td>
+      <td class="mn" style="color:var(--red)">${r.p1o.toFixed(1)}M</td>
+      <td class="mn" style="color:var(--green)">+${r.p2i.toFixed(1)}M</td>
+      <td class="mn" style="color:var(--red)">${r.p2o.toFixed(1)}M</td>
+      <td class="mn">${r.sr.toFixed(1)}M</td>
+    </tr>`;
+  });
+
+  const lbls=d.map(r=>shorten(r.n));
+  mkC('c_io_p1',{type:'bar',data:{labels:lbls,datasets:[
+    {label:'Приход',data:d.map(r=>r.p1i),backgroundColor:C.green,borderRadius:3,barPercentage:.5},
+    {label:'Расход',data:d.map(r=>r.p1o),backgroundColor:C.red,borderRadius:3,barPercentage:.5},
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:true,position:'top',labels:{font:{family:"'IBM Plex Mono'",size:9},color:LC,boxWidth:8,padding:8}}},scales:{x:{grid:G,ticks:{font:TF,color:LC}},y:{grid:G,ticks:{font:TF,color:LC,callback:v=>v+'M'}}}}});
+
+  mkC('c_dyn',{type:'line',data:{labels:['П1','П2','П3'],datasets:d.slice(0,6).map((r,i)=>({
+    label:shorten(r.n,12),data:[r.p1e,r.p2e,r.p3e],borderColor:PCOLS[i],backgroundColor:'transparent',
+    pointRadius:4,pointHoverRadius:6,borderWidth:2,tension:.3,
+  }))},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{font:{family:"'IBM Plex Mono'",size:9},color:LC,boxWidth:8,padding:6}}},scales:{x:{grid:G,ticks:{font:TF,color:LC}},y:{grid:G,ticks:{font:TF,color:LC,callback:v=>v+'M'}}}}});
+}
+
+function renderSales(){
+  const d=getData();
+  const maxSeb=Math.max(...d.map(r=>r.seb));
+  const tbody=document.getElementById('sales-body');
+  tbody.innerHTML='';
+  d.forEach((r,i)=>{
+    const w=Math.round(r.seb/maxSeb*100);
+    const [sc,sl]=[obCls(r.ob),obLbl(r.ob)];
+    const [tc,tl]=[obCls(r.otk),obLbl(r.otk)];
+    tbody.innerHTML+=`<tr>
+      <td class="mn" style="color:var(--muted)">${i+1}</td>
+      <td style="font-weight:500;max-width:180px">${r.n}</td>
+      <td><div class="mb"><span class="mn">${r.seb.toFixed(1)}M</span><div class="mbg"><div class="mbf" style="width:${w}%;background:#3fb950"></div></div></div></td>
+      <td class="mn">${r.sr.toFixed(1)}M</td>
+      <td class="mn">${r.p1e.toFixed(1)}M</td>
+      <td><span class="bdg ${sc}">${r.ob>0?r.ob+'д':'-'}</span></td>
+      <td><span class="bdg ${tc}">${r.otk>0?r.otk+'д':'-'}</span></td>
+      <td><span class="bdg ${sc}">${sl}</span></td>
+    </tr>`;
+  });
+
+  const sebSort=[...d].sort((a,b)=>b.seb-a.seb);
+  mkC('c_seb2',{type:'bar',data:{labels:sebSort.map(r=>shorten(r.n)),datasets:[
+    {data:sebSort.map(r=>r.seb),backgroundColor:C.green,borderRadius:3,barPercentage:.6},
+  ]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:G,ticks:{font:TF,color:LC,callback:v=>v+'M'}},y:{grid:{display:false},ticks:{font:TF,color:LC}}}}});
+
+  mkC('c_scatter',{type:'scatter',data:{datasets:[{
+    data:d.map(r=>({x:r.seb,y:r.p1e})),
+    backgroundColor:C.blue,pointRadius:5,pointHoverRadius:7,
+  }]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>d[ctx.dataIndex].n.slice(0,20)+': с/с '+ctx.raw.x.toFixed(0)+'M / ост '+ctx.raw.y.toFixed(0)+'M'}}},scales:{x:{grid:G,ticks:{font:TF,color:LC,callback:v=>v+'M'},title:{display:true,text:'С/С продажи',color:LC,font:TF}},y:{grid:G,ticks:{font:TF,color:LC,callback:v=>v+'M'},title:{display:true,text:'Остаток П1',color:LC,font:TF}}}}});
+}
+
+function renderOborot(){
+  const d=getData();
+  const withOb=d.filter(r=>r.ob>0);
+  const avgOb=withOb.length?withOb.reduce((a,r)=>a+r.ob,0)/withOb.length:0;
+  const avgOtk=withOb.length?withOb.reduce((a,r)=>a+r.otk,0)/withOb.length:0;
+  const minOb=withOb.length?Math.min(...withOb.map(r=>r.ob)):0;
+  const maxOb=withOb.length?Math.max(...withOb.map(r=>r.ob)):0;
+
+  document.getElementById('gauges').innerHTML=[
+    {lbl:'Ср. об. (средн. сток)',v:avgOb,sub:'среднее по направлениям'},
+    {lbl:'Ср. об. (тек. сток)',v:avgOtk,sub:'по текущему остатку'},
+    {lbl:'Минимальная об.',v:minOb,sub:'лучшее направление'},
+    {lbl:'Максимальная об.',v:maxOb,sub:'самый медленный склад'},
+  ].map(it=>{
+    const v=Math.round(it.v); const col=obColor(v);
+    const pct=Math.min(v/1500*100,100);
+    return `<div class="gauge">
+      <div class="gt">${it.lbl}</div>
+      <div class="gv" style="color:${col}">${v}</div>
+      <div class="gs">дней · ${it.sub}</div>
+      <div class="gbar"><div class="gbf" style="width:${pct}%;background:${col}"></div></div>
+      <span class="bdg ${obCls(v)}">${obLbl(v)}</span>
+    </div>`;
+  }).join('');
+
+  const obSort=[...d].sort((a,b)=>b.ob-a.ob);
+  const otkSort=[...d].sort((a,b)=>b.otk-a.otk);
+
+  mkC('c_ob_sr',{type:'bar',data:{labels:obSort.map(r=>shorten(r.n)),datasets:[{
+    data:obSort.map(r=>r.ob),borderRadius:3,barPercentage:.65,
+    backgroundColor:obSort.map(r=>obColor(r.ob)),
+  }]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:G,ticks:{font:TF,color:LC,callback:v=>v+'д'}},y:{grid:{display:false},ticks:{font:TF,color:LC}}}}});
+
+  mkC('c_ob_tek',{type:'bar',data:{labels:otkSort.map(r=>shorten(r.n)),datasets:[{
+    data:otkSort.map(r=>r.otk),borderRadius:3,barPercentage:.65,
+    backgroundColor:otkSort.map(r=>obColor(r.otk)),
+  }]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:G,ticks:{font:TF,color:LC,callback:v=>v+'д'}},y:{grid:{display:false},ticks:{font:TF,color:LC}}}}});
+
+  const allSort=[...d].sort((a,b)=>b.ob-a.ob);
+  const tbody=document.getElementById('ob-body');
+  tbody.innerHTML='';
+  allSort.forEach((r,i)=>{
+    tbody.innerHTML+=`<tr>
+      <td class="mn" style="color:var(--muted)">${i+1}</td>
+      <td style="font-weight:500;max-width:200px">${r.n}</td>
+      <td class="mn">${r.p1e.toFixed(1)}M</td>
+      <td class="mn">${r.seb>0?r.seb.toFixed(1)+'M':'—'}</td>
+      <td class="mn">${r.sr>0?r.sr.toFixed(1)+'M':'—'}</td>
+      <td><span class="bdg ${obCls(r.ob)}">${r.ob>0?r.ob+'д':'—'}</span></td>
+      <td><span class="bdg ${obCls(r.otk)}">${r.otk>0?r.otk+'д':'—'}</span></td>
+      <td><span class="bdg ${obCls(r.ob)}">${obLbl(r.ob)}</span></td>
+    </tr>`;
+  });
+}
+
+function renderAll(){
+  renderKPI();
+  if(curTab==='overview') renderOverview();
+  else if(curTab==='stocks') renderStocks();
+  else if(curTab==='sales'){renderKPISales();renderSales();}
+  else if(curTab==='oborot') renderOborot();
+}
+
+// TOP buttons: allow only one active
+document.querySelectorAll('.fbtn').forEach(b=>{
+  if(b.textContent==='10'||b.textContent==='20'||b.textContent==='Все'){
+    b.onclick=(e)=>{
+      const v=b.textContent==='10'?10:b.textContent==='20'?20:999;
+      setTop(v,b);
+    };
+  }
+});
+
+function setDir(d,el){
+  curDir=d;
+  document.querySelectorAll('.fbtn').forEach(b=>{
+    // Only toggle direction buttons
+    const dirs=['all','import_sh','gruz','pochva','shiny','smaz','proch'];
+    if(dirs.some(d=>b.getAttribute('onclick')&&b.getAttribute('onclick').includes("'"+d+"'"))) b.classList.remove('on');
+  });
+  el.classList.add('on');
+  renderAll();
+}
+
+function setTop(t,el){
+  curTop=t;
+  document.querySelectorAll('.fbtn').forEach(b=>{
+    const txt=b.textContent;
+    if(txt==='10'||txt==='20'||txt==='Все') b.classList.remove('on');
+  });
+  el.classList.add('on');
+  renderAll();
+}
+
+function setTab(t,el){
+  curTab=t;
+  document.querySelectorAll('[id^="tab-"]').forEach(x=>x.classList.add('hidden'));
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+  document.getElementById('tab-'+t).classList.remove('hidden');
+  el.classList.add('on');
+  renderAll();
+}
+
+renderAll();
+renderOverview();
+</script>
+</body>
+</html>
